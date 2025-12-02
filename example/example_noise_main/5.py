@@ -1,0 +1,25 @@
+import sys
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+ROOT_DIR = BASE_DIR.parent
+SRC_DIR = ROOT_DIR / "src"
+
+sys.path.insert(0, str(ROOT_DIR))
+sys.path.insert(0, str(SRC_DIR))
+
+from src.pv.pv_loader import PVLoader
+from src.pv.pv_analyzer import PVAnalyzer
+
+
+def main():
+    loader = PVLoader()
+    analyzer = PVAnalyzer()
+
+    print(loader.load_user_pv_model())
+    print(analyzer.get_weather_data_for_PV())
+    print(analyzer.compute_POA({"Start Date": "{date}", "End Date": "{date}", "Start Time": "{start_time}", "End Time": "{end_time}"}))
+
+
+if __name__ == "__main__":
+    main()
