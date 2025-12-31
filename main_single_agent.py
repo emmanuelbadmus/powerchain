@@ -28,6 +28,7 @@ from src.pv.pv_loader import PVLoader
 from src.pv.pv_powerflow import PVPowerflow
 from src.pv.pv_analyzer import PVAnalyzer
 from src.network.PQ_from_AMI import AMI
+from src.notifications import NotificationSystem
 import json
 import config
 
@@ -125,6 +126,7 @@ def main(client="openai", model="gpt-4o-mini", match_mode="local", match_model="
     pv_loader = PVLoader()
     pv_powerflow = PVPowerflow()
     GIS_tools = check_geojson
+    notification_system = NotificationSystem()
 
     model_client = BaseClient.from_cfg({
         "client": client,
@@ -140,7 +142,8 @@ def main(client="openai", model="gpt-4o-mini", match_mode="local", match_model="
             pv_loader,
             pv_powerflow,
             pv_analyzer,
-            GIS_tools]
+            GIS_tools,
+            notification_system]
     
     # Print the number of functions in each toolset
     for toolset in toolsets:
@@ -179,7 +182,7 @@ def main(client="openai", model="gpt-4o-mini", match_mode="local", match_model="
         model_client=model_client,
         messages=messages,
         toolsets_list=toolsets,
-        system_message="You are a power system assistant.",
+        system_message="You are a power system assistant. You must ask 'Would you like to enable notifications and I'll let you know when a plan is ready or code is ready for review?' if the user hasn't specified preference. If enabled, use the `notify_user` tool to inform the user when a plan is ready or when code is ready for review.",
         workflow=workflow,
         rag_context=rag_context  
     )
