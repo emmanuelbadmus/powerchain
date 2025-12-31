@@ -7,8 +7,7 @@ from pathlib import Path
 
 from agent_core.agents.base_agent import BaseAgent
 from agent_core.modules.messages import ChatResponseMessage, TextMessage, ToolCall, ToolCallRequestMessage, ToolResponseMessage
-from agent_core.modules.tool_schema import function_to_tool_json
-from agent_core.modules.tool_schema_agents import function_to_tool_json_agents
+from agent_core.mcp.client import McpClient
 
 from collections import deque, OrderedDict
 from agent_core.utils import extract_json_object, parse_llm_delimiter_message
@@ -36,7 +35,7 @@ class AssistantAgent(BaseAgent):
             messages,
             api="ChatCompletion",
             handoffs=[],
-            tools=None,
+            mcp_client: McpClient = None,
             system_message="",
             console=None):
         """
@@ -47,20 +46,11 @@ class AssistantAgent(BaseAgent):
             model_client,
             messages,
             handoffs,
-            tools,
-            system_message,
-            console)
+            tools=[],  # BaseAgent expects tools, but we use mcp_client now
+            system_message=system_message,
+            console=console)
         self.api = api
-
-        # turn python functions into tools and save a reverse map
-        # following: https://cookbook.openai.com/examples/orchestrating_agents
-        assert tools is not None and isinstance(tools, list)
-        assert isinstance(handoffs, list)
-
-        self.tools = tools + handoffs
-        self.tool_schemas = [
-            function_to_tool_json_agents(tool) for tool in self.tools]
-        self.tools_map = {tool.__name__: tool for tool in self.tools}
+        self.mcp_client = mcp_client
 
     def run_query(self, query, ui_mode=False):
         """
@@ -82,7 +72,7 @@ class AssistantAgent(BaseAgent):
 
         # call corresponding function with provided arguments
         start_time = time.time()
-        tool_response = self.tools_map[name](**args)
+        tool_response = self.mcp_client.call_tool(name, args)
         elapsed_time = round(time.time() - start_time, 4)
 
         llm_as_a_tool_response = False
@@ -172,7 +162,8 @@ class AssistantAgent(BaseAgent):
             # print(messages)
             # print("********************************")
             
-            chat_response = self.model_client.get_response(messages, tools=self.tool_schemas)
+            tool_schemas = self.mcp_client.list_tools() if self.mcp_client else []
+            chat_response = self.model_client.get_response(messages, tools=tool_schemas)
             # this is where the response fromm the model is obtained and it is based on messages and tool_schemas
             
             self.log(f"Received response: {chat_response}")

@@ -73,7 +73,7 @@ def _parse_docstring(doc_string: Union[str, None]) -> dict[str, str]:
     return parsed_docstring
 
 
-def convert_function_to_tool(func: Callable) -> Tool:
+def convert_function_to_tool(func: Callable):
     doc_string_hash = hash(inspect.getdoc(func))
     parsed_docstring = _parse_docstring(inspect.getdoc(func))
     schema = type(

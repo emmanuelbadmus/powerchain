@@ -1,6 +1,8 @@
 import json
 from agent_core.agents.assistant_agent import AssistantAgent
 from agent_core.modules.toolset import agent_toolset
+from agent_core.mcp.server import McpServer
+from agent_core.mcp.client import McpClient
 
 
 class SingleAgent(AssistantAgent):
@@ -30,11 +32,29 @@ class SingleAgent(AssistantAgent):
             workflow (list, optional): A list of example workflows for guidance.
             rag_context (str, optional): A string of retrieved text for context.
         """
-        # Aggregate all tools from the provided toolset objects.
-        aggregated_tools = []
+        # Create an MCP client and populate it with servers for each toolset
+        mcp_client = McpClient()
+
+        # We can either create one server per toolset or one big server.
+        # Let's create one big server for simplicity as they are all local.
+        main_server = McpServer(name="main_toolset")
+
         for toolset in toolsets_list:
-            toolset_list = agent_toolset(toolset)
-            aggregated_tools.extend(toolset_list)
+            # agent_toolset returns a list of callable functions decorated with @agent_tool
+            tool_functions = agent_toolset(toolset)
+            for func in tool_functions:
+                main_server.register_tool(func)
+
+        # Also register handoffs if they are callable (though usually handoffs are strings in this codebase?)
+        # BaseAgent expects handoffs to be a list of agent names, but AssistantAgent treated them as tools in the old code.
+        # "self.tools = tools + handoffs" in old AssistantAgent.
+        # So handoffs were passed as tools?
+        # Let's inspect if handoffs are callables.
+        for handoff in handoffs:
+            if callable(handoff):
+                 main_server.register_tool(handoff)
+
+        mcp_client.add_server(main_server)
 
         super().__init__(
             name,
@@ -42,9 +62,9 @@ class SingleAgent(AssistantAgent):
             messages,
             api,
             handoffs,
-            aggregated_tools,
-            system_message,
-            console)
+            mcp_client=mcp_client,
+            system_message=system_message,
+            console=console)
         
         self.toolsets_list = toolsets_list
         self.workflow = workflow
